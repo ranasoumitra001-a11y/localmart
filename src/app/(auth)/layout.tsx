@@ -21,7 +21,7 @@ export default function AuthLayout({
         <div className="absolute -top-20 -left-20 w-80 h-80 rounded-full bg-white/5" />
         <div className="absolute -bottom-40 -right-20 w-[500px] h-[500px] rounded-full bg-white/5" />
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[300px] rounded-full bg-white/5" />
-        
+
         <div className="relative z-10 flex flex-col items-center justify-center w-full text-white p-12">
           <div className="h-16 w-16 rounded-2xl bg-white/20 backdrop-blur-xl flex items-center justify-center mb-6 shadow-2xl">
             <Store className="h-8 w-8" />
