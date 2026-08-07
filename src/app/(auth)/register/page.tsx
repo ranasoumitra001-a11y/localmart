@@ -62,7 +62,7 @@ export default function RegisterPage() {
     setLoading(true)
     try {
       const supabase = createClient()
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email: formData.email,
         password: formData.password,
         options: {
@@ -77,14 +77,29 @@ export default function RegisterPage() {
       })
 
       if (error) {
-        toast.error(error.message)
+        console.error("Supabase signUp error:", error, "message:", error.message, "status:", error.status)
+        const msg = error.message || String(error) || "Registration failed. Please try again."
+        toast.error(msg)
+        return
+      }
+
+      // Check if user was actually created (email confirmation may be required)
+      if (data?.user?.identities?.length === 0) {
+        toast.error("An account with this email already exists.")
         return
       }
 
       toast.success("Account created! Please check your email to verify your account.")
       router.push("/login")
-    } catch {
-      toast.error("Something went wrong. Please try again.")
+    } catch (err: unknown) {
+      console.error("Registration error:", err)
+      const message =
+        err instanceof Error
+          ? err.message
+          : typeof err === "string"
+            ? err
+            : "Something went wrong. Please try again."
+      toast.error(message)
     } finally {
       setLoading(false)
     }

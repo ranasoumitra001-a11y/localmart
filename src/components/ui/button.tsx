@@ -56,6 +56,7 @@ function Button({
     return (
       <ButtonPrimitive
         data-slot="button"
+        nativeButton={false}
         render={props.children as React.ReactElement}
         className={cn(buttonVariants({ variant, size, className }))}
         {...props}

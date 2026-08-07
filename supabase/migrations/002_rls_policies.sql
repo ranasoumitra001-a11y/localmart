@@ -1,30 +1,35 @@
 -- ============================================================
 -- LocalMart: Row Level Security Policies
+-- Fully idempotent: safe to run multiple times.
 -- ============================================================
 
--- Helper function to check if current user is admin
+-- Helper function: check if current user is admin
+-- Reads from JWT claim — avoids infinite recursion with profiles RLS.
 CREATE OR REPLACE FUNCTION is_admin()
 RETURNS BOOLEAN AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM profiles
-    WHERE id = auth.uid() AND role = 'admin'
-  );
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
+  SELECT COALESCE(
+    (auth.jwt() ->> 'user_metadata')::jsonb ->> 'role',
+    (auth.jwt() ->> 'app_metadata')::jsonb ->> 'role',
+    'customer'
+  ) = 'admin';
+$$ LANGUAGE sql SECURITY DEFINER STABLE SET search_path = '';
 
--- Helper function to check if current user is seller
+-- Helper function: check if current user is seller
+-- Reads from JWT claim — avoids infinite recursion with profiles RLS.
 CREATE OR REPLACE FUNCTION is_seller()
 RETURNS BOOLEAN AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM profiles
-    WHERE id = auth.uid() AND role = 'seller'
-  );
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
+  SELECT COALESCE(
+    (auth.jwt() ->> 'user_metadata')::jsonb ->> 'role',
+    (auth.jwt() ->> 'app_metadata')::jsonb ->> 'role',
+    'customer'
+  ) = 'seller';
+$$ LANGUAGE sql SECURITY DEFINER STABLE SET search_path = '';
 
--- Helper function to get current user role
+-- Helper function: get current user role (queries profiles, safe outside RLS context)
 CREATE OR REPLACE FUNCTION get_user_role()
 RETURNS user_role AS $$
-  SELECT role FROM profiles WHERE id = auth.uid();
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
+  SELECT role FROM public.profiles WHERE id = auth.uid();
+$$ LANGUAGE sql SECURITY DEFINER STABLE SET search_path = '';
 
 -- ============================================================
 -- PROFILES RLS
@@ -32,26 +37,28 @@ $$ LANGUAGE sql SECURITY DEFINER STABLE;
 
 ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Public profiles are viewable by everyone" ON profiles;
+DROP POLICY IF EXISTS "Users can update own profile"             ON profiles;
+DROP POLICY IF EXISTS "Users can insert own profile"             ON profiles;
+DROP POLICY IF EXISTS "Admins can update any profile"            ON profiles;
+DROP POLICY IF EXISTS "Admins can delete profiles"               ON profiles;
+
 CREATE POLICY "Public profiles are viewable by everyone"
   ON profiles FOR SELECT
   TO authenticated
   USING (true);
 
+-- Single UPDATE policy: users can edit their own row OR admin can edit any row
 CREATE POLICY "Users can update own profile"
   ON profiles FOR UPDATE
   TO authenticated
-  USING (auth.uid() = id)
-  WITH CHECK (auth.uid() = id);
+  USING (auth.uid() = id OR is_admin())
+  WITH CHECK (auth.uid() = id OR is_admin());
 
 CREATE POLICY "Users can insert own profile"
   ON profiles FOR INSERT
   TO authenticated
   WITH CHECK (auth.uid() = id);
-
-CREATE POLICY "Admins can update any profile"
-  ON profiles FOR UPDATE
-  TO authenticated
-  USING (is_admin());
 
 CREATE POLICY "Admins can delete profiles"
   ON profiles FOR DELETE
@@ -63,6 +70,9 @@ CREATE POLICY "Admins can delete profiles"
 -- ============================================================
 
 ALTER TABLE categories ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Categories are viewable by everyone" ON categories;
+DROP POLICY IF EXISTS "Admins can manage categories"        ON categories;
 
 CREATE POLICY "Categories are viewable by everyone"
   ON categories FOR SELECT
@@ -80,6 +90,11 @@ CREATE POLICY "Admins can manage categories"
 -- ============================================================
 
 ALTER TABLE products ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Active products are viewable by everyone" ON products;
+DROP POLICY IF EXISTS "Sellers can insert own products"          ON products;
+DROP POLICY IF EXISTS "Sellers can update own products"          ON products;
+DROP POLICY IF EXISTS "Sellers can delete own products"          ON products;
 
 CREATE POLICY "Active products are viewable by everyone"
   ON products FOR SELECT
@@ -108,6 +123,10 @@ CREATE POLICY "Sellers can delete own products"
 
 ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Customers can view own orders"              ON orders;
+DROP POLICY IF EXISTS "Customers can create orders"                ON orders;
+DROP POLICY IF EXISTS "Order status can be updated by seller or admin" ON orders;
+
 CREATE POLICY "Customers can view own orders"
   ON orders FOR SELECT
   TO authenticated
@@ -128,6 +147,9 @@ CREATE POLICY "Order status can be updated by seller or admin"
 -- ============================================================
 
 ALTER TABLE order_items ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Order items viewable by order participants" ON order_items;
+DROP POLICY IF EXISTS "Order items insertable by customer"         ON order_items;
 
 CREATE POLICY "Order items viewable by order participants"
   ON order_items FOR SELECT
@@ -157,6 +179,11 @@ CREATE POLICY "Order items insertable by customer"
 
 ALTER TABLE reviews ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Reviews are viewable by everyone"  ON reviews;
+DROP POLICY IF EXISTS "Customers can create reviews"      ON reviews;
+DROP POLICY IF EXISTS "Customers can update own reviews"  ON reviews;
+DROP POLICY IF EXISTS "Customers can delete own reviews"  ON reviews;
+
 CREATE POLICY "Reviews are viewable by everyone"
   ON reviews FOR SELECT
   TO authenticated, anon
@@ -183,6 +210,8 @@ CREATE POLICY "Customers can delete own reviews"
 
 ALTER TABLE cart_items ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Customers can manage own cart" ON cart_items;
+
 CREATE POLICY "Customers can manage own cart"
   ON cart_items FOR ALL
   TO authenticated
@@ -195,6 +224,8 @@ CREATE POLICY "Customers can manage own cart"
 
 ALTER TABLE wishlists ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Customers can manage own wishlist" ON wishlists;
+
 CREATE POLICY "Customers can manage own wishlist"
   ON wishlists FOR ALL
   TO authenticated
@@ -206,6 +237,9 @@ CREATE POLICY "Customers can manage own wishlist"
 -- ============================================================
 
 ALTER TABLE coupons ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Active coupons viewable by authenticated users" ON coupons;
+DROP POLICY IF EXISTS "Admins can manage coupons"                      ON coupons;
 
 CREATE POLICY "Active coupons viewable by authenticated users"
   ON coupons FOR SELECT
@@ -224,6 +258,8 @@ CREATE POLICY "Admins can manage coupons"
 
 ALTER TABLE recently_viewed ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can manage own recently viewed" ON recently_viewed;
+
 CREATE POLICY "Users can manage own recently viewed"
   ON recently_viewed FOR ALL
   TO authenticated
@@ -236,6 +272,10 @@ CREATE POLICY "Users can manage own recently viewed"
 
 ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can view own notifications"   ON notifications;
+DROP POLICY IF EXISTS "Users can update own notifications" ON notifications;
+DROP POLICY IF EXISTS "System can insert notifications"    ON notifications;
+
 CREATE POLICY "Users can view own notifications"
   ON notifications FOR SELECT
   TO authenticated
@@ -246,16 +286,21 @@ CREATE POLICY "Users can update own notifications"
   TO authenticated
   USING (user_id = auth.uid());
 
+-- Only admins can create notifications for other users;
+-- regular users can only create notifications for themselves.
 CREATE POLICY "System can insert notifications"
   ON notifications FOR INSERT
   TO authenticated
-  WITH CHECK (is_admin() OR user_id = auth.uid());
+  WITH CHECK (user_id = auth.uid() OR is_admin());
 
 -- ============================================================
 -- COMMISSION SETTINGS RLS
 -- ============================================================
 
 ALTER TABLE commission_settings ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Commission settings viewable by sellers and admins" ON commission_settings;
+DROP POLICY IF EXISTS "Admins can manage commission settings"               ON commission_settings;
 
 CREATE POLICY "Commission settings viewable by sellers and admins"
   ON commission_settings FOR SELECT
@@ -273,6 +318,9 @@ CREATE POLICY "Admins can manage commission settings"
 -- ============================================================
 
 ALTER TABLE referrals ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can view own referrals"  ON referrals;
+DROP POLICY IF EXISTS "System can insert referrals"   ON referrals;
 
 CREATE POLICY "Users can view own referrals"
   ON referrals FOR SELECT
