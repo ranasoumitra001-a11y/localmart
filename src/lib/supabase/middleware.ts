@@ -54,8 +54,24 @@ export async function updateSession(request: NextRequest) {
       .from('profiles')
       .select('role')
       .eq('id', user.id)
-      .single()
-    userRole = profile?.role ?? null
+      .maybeSingle()  // safe: returns null instead of error when no row found
+
+    if (profile) {
+      userRole = profile.role ?? null
+    } else {
+      // Profile missing (trigger may have failed) — read role from auth metadata as fallback
+      // and attempt to create the profile
+      const metaRole = (user.user_metadata?.role as string) || 'customer'
+      userRole = metaRole
+
+      // Auto-create missing profile so future requests work normally
+      await supabase.from('profiles').upsert({
+        id: user.id,
+        email: user.email ?? '',
+        full_name: (user.user_metadata?.full_name as string) || 'User',
+        role: metaRole,
+      }, { onConflict: 'id', ignoreDuplicates: true })
+    }
   }
 
   // Auth pages - redirect to appropriate dashboard if already authenticated

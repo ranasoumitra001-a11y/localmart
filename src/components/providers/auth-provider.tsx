@@ -27,15 +27,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true)
   const supabase = createClient()
 
-  const fetchProfile = useCallback(async (userId: string) => {
-    const { data } = await supabase
+  const fetchProfile = useCallback(async (userId: string, authUser?: any) => {
+    const { data, error } = await supabase
       .from("profiles")
       .select("*")
       .eq("id", userId)
-      .single()
-    
+      .maybeSingle()
+
     if (data) {
       setProfile(data as Profile)
+    } else if (!error || error.code === 'PGRST116') {
+      // Profile row missing — auto-create from auth user metadata
+      if (authUser) {
+        const metaRole = authUser.user_metadata?.role || 'customer'
+        const { data: created } = await supabase.from("profiles").upsert({
+          id: userId,
+          email: authUser.email ?? '',
+          full_name: authUser.user_metadata?.full_name || 'User',
+          role: metaRole,
+        }, { onConflict: 'id', ignoreDuplicates: true }).select("*").maybeSingle()
+        if (created) setProfile(created as Profile)
+      }
     }
   }, [supabase])
 
@@ -50,7 +62,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { data: { user } } = await supabase.auth.getUser()
       setUser(user)
       if (user) {
-        await fetchProfile(user.id)
+        await fetchProfile(user.id, user)
       }
       setLoading(false)
     }
@@ -61,7 +73,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       async (event, session) => {
         setUser(session?.user ?? null)
         if (session?.user) {
-          await fetchProfile(session.user.id)
+          await fetchProfile(session.user.id, session.user)
         } else {
           setProfile(null)
         }
