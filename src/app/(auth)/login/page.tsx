@@ -28,7 +28,7 @@ export default function LoginPage() {
 function LoginPageContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const redirect = searchParams.get("redirect") || "/"
+  const redirect = searchParams.get("redirect") || ""
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -70,8 +70,29 @@ function LoginPageContent() {
         return
       }
 
-      toast.success("Welcome back!")
-      router.push(redirect)
+      // Fetch profile to route to the right dashboard
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .single()
+
+        toast.success("Welcome back!")
+        if (profile?.role === "seller") {
+          router.replace("/seller")
+        } else if (profile?.role === "admin") {
+          router.replace("/admin")
+        } else if (redirect && redirect !== "/login") {
+          router.replace(redirect)
+        } else {
+          router.replace("/")
+        }
+      } else {
+        toast.success("Welcome back!")
+        router.replace(redirect || "/")
+      }
       router.refresh()
     } catch {
       toast.error("Something went wrong. Please try again.")

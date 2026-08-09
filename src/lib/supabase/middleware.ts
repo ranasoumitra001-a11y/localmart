@@ -47,22 +47,26 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
-  // Auth pages - redirect to home/dashboard if already authenticated
-  const authPaths = ['/login', '/register', '/forgot-password']
-  const isAuthPath = authPaths.some(path => pathname.startsWith(path))
-
-  if (user && isAuthPath) {
-    const url = request.nextUrl.clone()
-    // Fetch their role to redirect to the right place
+  // For authenticated users: fetch profile once for all checks below
+  let userRole: string | null = null
+  if (user) {
     const { data: profile } = await supabase
       .from('profiles')
       .select('role')
       .eq('id', user.id)
       .single()
-    
-    if (profile?.role === 'seller') {
+    userRole = profile?.role ?? null
+  }
+
+  // Auth pages - redirect to appropriate dashboard if already authenticated
+  const authPaths = ['/login', '/register', '/forgot-password']
+  const isAuthPath = authPaths.some(path => pathname.startsWith(path))
+
+  if (user && isAuthPath) {
+    const url = request.nextUrl.clone()
+    if (userRole === 'seller') {
       url.pathname = '/seller'
-    } else if (profile?.role === 'admin') {
+    } else if (userRole === 'admin') {
       url.pathname = '/admin'
     } else {
       url.pathname = '/'
@@ -71,29 +75,22 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Role-based access control
-  if (user) {
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single()
+  if (user && userRole) {
+    // Admin-only routes
+    if (pathname.startsWith('/admin') && userRole !== 'admin') {
+      const url = request.nextUrl.clone()
+      url.pathname = '/'
+      return NextResponse.redirect(url)
+    }
 
-    if (profile) {
-      // Admin-only routes
-      if (pathname.startsWith('/admin') && profile.role !== 'admin') {
-        const url = request.nextUrl.clone()
-        url.pathname = '/'
-        return NextResponse.redirect(url)
-      }
-
-      // Seller-only routes
-      if (pathname.startsWith('/seller') && profile.role !== 'seller' && profile.role !== 'admin') {
-        const url = request.nextUrl.clone()
-        url.pathname = '/'
-        return NextResponse.redirect(url)
-      }
+    // Seller-only routes
+    if (pathname.startsWith('/seller') && userRole !== 'seller' && userRole !== 'admin') {
+      const url = request.nextUrl.clone()
+      url.pathname = '/'
+      return NextResponse.redirect(url)
     }
   }
 
   return supabaseResponse
 }
+
