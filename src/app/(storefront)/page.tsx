@@ -58,8 +58,8 @@ export default function HomePage() {
     <div className="min-h-screen">
       {/* Hero Section */}
       <section className="relative overflow-hidden">
-        <div className="absolute inset-0 gradient-mesh" />
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background" />
+        <div className="absolute inset-0 gradient-mesh pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background pointer-events-none" />
         
         <div className="relative container mx-auto px-4 pt-16 pb-24 md:pt-24 md:pb-32">
           <motion.div
@@ -182,8 +182,8 @@ export default function HomePage() {
       {/* CTA Section */}
       <section className="container mx-auto px-4 pb-16 md:pb-24">
         <div className="gradient-hero rounded-3xl p-8 md:p-12 text-white text-center relative overflow-hidden">
-          <div className="absolute -top-20 -right-20 w-60 h-60 rounded-full bg-white/10" />
-          <div className="absolute -bottom-10 -left-10 w-40 h-40 rounded-full bg-white/10" />
+          <div className="absolute -top-20 -right-20 w-60 h-60 rounded-full bg-white/10 pointer-events-none" />
+          <div className="absolute -bottom-10 -left-10 w-40 h-40 rounded-full bg-white/10 pointer-events-none" />
           <div className="relative z-10">
             <h2 className="text-2xl md:text-3xl font-bold mb-3">Start Selling on LocalMart</h2>
             <p className="text-white/80 max-w-lg mx-auto mb-6">
