@@ -46,7 +46,7 @@ export function Header() {
   }
 
   return (
-    <header className="sticky top-0 z-50 w-full">
+    <header className="sticky top-0 z-50 w-full isolate">
       <div className="glass border-b">
         <div className="container mx-auto px-4">
           {/* Top Bar */}

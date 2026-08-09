@@ -57,7 +57,7 @@ export default function HomePage() {
   return (
     <div className="min-h-screen">
       {/* Hero Section */}
-      <section className="relative overflow-hidden">
+      <section className="relative overflow-hidden z-0">
         <div className="absolute inset-0 gradient-mesh pointer-events-none" />
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background pointer-events-none" />
         
@@ -109,7 +109,7 @@ export default function HomePage() {
       </section>
 
       {/* Categories Section */}
-      <section className="container mx-auto px-4 -mt-8 relative z-10">
+      <section className="container mx-auto px-4 -mt-8 relative z-[1]">
         <div className="glass-card rounded-2xl p-6 md:p-8">
           <div className="flex items-center justify-between mb-6">
             <div>
