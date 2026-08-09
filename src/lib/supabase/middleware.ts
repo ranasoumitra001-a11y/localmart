@@ -47,13 +47,26 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
-  // Auth pages - redirect to home if already authenticated
+  // Auth pages - redirect to home/dashboard if already authenticated
   const authPaths = ['/login', '/register', '/forgot-password']
   const isAuthPath = authPaths.some(path => pathname.startsWith(path))
 
   if (user && isAuthPath) {
     const url = request.nextUrl.clone()
-    url.pathname = '/'
+    // Fetch their role to redirect to the right place
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .single()
+    
+    if (profile?.role === 'seller') {
+      url.pathname = '/seller'
+    } else if (profile?.role === 'admin') {
+      url.pathname = '/admin'
+    } else {
+      url.pathname = '/'
+    }
     return NextResponse.redirect(url)
   }
 

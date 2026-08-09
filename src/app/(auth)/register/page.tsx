@@ -1,8 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Eye, EyeOff, Loader2, Mail, Lock, User, Phone, MapPin, Calendar, Gift } from "lucide-react"
 import { toast } from "sonner"
 import { motion, AnimatePresence } from "framer-motion"
@@ -20,7 +20,16 @@ type Role = "customer" | "seller"
 
 export default function RegisterPage() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [role, setRole] = useState<Role>("customer")
+
+  // Pre-select role from URL param e.g. /register?role=seller
+  useEffect(() => {
+    const paramRole = searchParams.get("role")
+    if (paramRole === "seller" || paramRole === "customer") {
+      setRole(paramRole as Role)
+    }
+  }, [searchParams])
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})

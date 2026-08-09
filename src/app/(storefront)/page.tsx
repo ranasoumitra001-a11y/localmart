@@ -195,7 +195,7 @@ export default function HomePage() {
                 className="bg-white text-primary hover:bg-white/90 font-semibold rounded-full px-8 shadow-xl"
                 asChild
               >
-                <Link href="/register">
+                <Link href="/register?role=seller">
                   Become a Seller <ArrowRight className="h-4 w-4 ml-2" />
                 </Link>
               </Button>
